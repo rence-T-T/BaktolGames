@@ -754,11 +754,25 @@ function updateRecentNumbers() {
 
 // ===== NUMBER DRAWING =====
 function startNumberDrawing() {
+    // Clear any existing interval first
+    if (drawingInterval) {
+        clearInterval(drawingInterval);
+        drawingInterval = null;
+    }
+    
     // Only the creator advances the index
     if (currentUser.isCreator) {
         const totalCycleDuration = 10 * 1000; // 10 seconds total per number
-        drawingInterval = setInterval(drawNumber, totalCycleDuration);
-        drawNumber(); // Draw first number immediately
+        
+        // Draw first number immediately
+        setTimeout(() => {
+            drawNumber();
+        }, 100);
+        
+        // Then continue drawing every 10 seconds
+        drawingInterval = setInterval(() => {
+            drawNumber();
+        }, totalCycleDuration);
     }
 }
 
@@ -766,25 +780,48 @@ async function drawNumber() {
     // Only creator should call this
     if (!currentUser.isCreator) return;
     
-    // Get current room data to check the sequence
-    const { data: roomData } = await supabase
-        .from('rooms')
-        .select('number_sequence, current_draw_index')
-        .eq('id', currentRoom.id)
-        .single();
-    
-    if (!roomData || !roomData.number_sequence) return;
-    
-    const nextIndex = (roomData.current_draw_index || -1) + 1;
-    
-    // Check if we've drawn all numbers
-    if (nextIndex >= roomData.number_sequence.length) return;
-    
-    // Just increment the index - everyone will see this change via realtime
-    await supabase
-        .from('rooms')
-        .update({ current_draw_index: nextIndex })
-        .eq('id', currentRoom.id);
+    try {
+        // Get current room data to check the sequence
+        const { data: roomData, error } = await supabase
+            .from('rooms')
+            .select('number_sequence, current_draw_index, state')
+            .eq('id', currentRoom.id)
+            .single();
+        
+        if (error || !roomData || !roomData.number_sequence) {
+            console.error('Error fetching room data:', error);
+            return;
+        }
+        
+        // Stop if game has ended
+        if (roomData.state !== 'playing') {
+            if (drawingInterval) {
+                clearInterval(drawingInterval);
+                drawingInterval = null;
+            }
+            return;
+        }
+        
+        const nextIndex = (roomData.current_draw_index ?? -1) + 1;
+        
+        // Check if we've drawn all numbers
+        if (nextIndex >= roomData.number_sequence.length) {
+            if (drawingInterval) {
+                clearInterval(drawingInterval);
+                drawingInterval = null;
+            }
+            return;
+        }
+        
+        // Increment the index - everyone will see this change via realtime
+        await supabase
+            .from('rooms')
+            .update({ current_draw_index: nextIndex })
+            .eq('id', currentRoom.id);
+            
+    } catch (err) {
+        console.error('Error in drawNumber:', err);
+    }
 }
 
 function animateNumberDraw(finalNumber) {
@@ -1081,4 +1118,9 @@ create table bingo_claims (
 alter publication supabase_realtime add table rooms;
 alter publication supabase_realtime add table players;
 alter publication supabase_realtime add table bingo_claims;
+
+-- Add new columns to rooms table
+ALTER TABLE rooms 
+ADD COLUMN number_sequence integer[] DEFAULT NULL,
+ADD COLUMN current_draw_index integer DEFAULT -1;
 */
