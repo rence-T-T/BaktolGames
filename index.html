@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multiplayer Bingo Game</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Landing Screen -->
+    <div id="landing-screen" class="screen active">
+        <div class="container">
+            <h1>Multiplayer Bingo</h1>
+            <div class="landing-options">
+                <div class="option-card">
+                    <h2>Create Room</h2>
+                    <input type="text" id="create-username" placeholder="Enter username" maxlength="20">
+                    <select id="game-mode">
+                        <option value="traditional">Traditional Mode</option>
+                        <option value="blackout">Blackout Mode</option>
+                    </select>
+                    <button id="create-room-btn">Create Room</button>
+                </div>
+                <div class="option-card">
+                    <h2>Join Room</h2>
+                    <input type="text" id="join-username" placeholder="Enter username" maxlength="20">
+                    <input type="text" id="room-code-input" placeholder="Room code" maxlength="10">
+                    <button id="join-room-btn">Join Room</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Lobby Screen -->
+    <div id="lobby-screen" class="screen">
+        <div class="lobby-header">
+            <div class="room-info">
+                <span>Room Code: <strong id="room-code-display"></strong></span>
+                <span>Mode: <strong id="mode-display"></strong></span>
+                <span>Currency: <strong id="lobby-currency-display">500</strong></span>
+            </div>
+            <button id="leave-room-btn">Leave Room</button>
+        </div>
+
+        <div class="lobby-content">
+            <!-- Players List -->
+            <div class="players-section">
+                <h3>Players</h3>
+                <div id="players-list"></div>
+                <div id="spectators-list"></div>
+            </div>
+
+            <!-- Card Creation -->
+            <div class="card-creation-section">
+                <h3>Your Cards (<span id="card-count">0</span>)</h3>
+                <div class="card-actions">
+                    <button id="buy-card-btn">Buy Card (50)</button>
+                    <button id="ready-btn">Ready</button>
+                    <button id="unready-btn" style="display: none;">Unready</button>
+                </div>
+                <div id="cards-container"></div>
+            </div>
+        </div>
+
+        <!-- Room Creator Controls -->
+        <div id="creator-controls" style="display: none;">
+            <button id="force-start-btn">Force Start Game</button>
+        </div>
+    </div>
+
+    <!-- Game Screen -->
+    <div id="game-screen" class="screen">
+        <div class="game-header">
+            <div class="room-info">
+                <span>Room: <strong id="game-room-code"></strong></span>
+                <span>Mode: <strong id="game-mode-display"></strong></span>
+                <span>Currency: <strong id="game-currency-display">500</strong></span>
+            </div>
+            <div id="recent-numbers"></div>
+        </div>
+
+        <!-- Other Players Display -->
+        <div id="other-players-container"></div>
+
+        <!-- Number Drawing Area -->
+        <div id="number-display-area">
+            <div id="current-number-display">
+                <div id="letter-display">B</div>
+                <div id="number-value-display">1</div>
+            </div>
+        </div>
+
+        <!-- Current Player's Cards -->
+        <div id="player-cards-section">
+            <div class="player-cards-header">
+                <h3>Your Cards</h3>
+                <button id="bingo-btn">BINGO!</button>
+            </div>
+            <div id="game-cards-container"></div>
+        </div>
+
+        <!-- Game Over Modal -->
+        <div id="game-over-modal" class="modal" style="display: none;">
+            <div class="modal-content">
+                <h2 id="winner-text"></h2>
+                <p id="pot-text"></p>
+                <div id="next-round-controls" style="display: none;">
+                    <button id="next-round-btn">Start Next Round</button>
+                </div>
+                <button id="close-modal-btn">Close</button>
+            </div>
+        </div>
+
+        <!-- Failed Bingo Notification -->
+        <div id="failed-bingo-notification" style="display: none;"></div>
+    </div>
+
+    <!-- Card Editor Modal -->
+    <div id="card-editor-modal" class="modal" style="display: none;">
+        <div class="modal-content card-editor">
+            <h3>Edit Card</h3>
+            <div class="bingo-card-editor">
+                <div class="card-header-row">
+                    <div class="card-header">B</div>
+                    <div class="card-header">I</div>
+                    <div class="card-header">N</div>
+                    <div class="card-header">G</div>
+                    <div class="card-header">O</div>
+                </div>
+                <div id="editor-grid" class="card-grid"></div>
+            </div>
+            <div class="editor-actions">
+                <button id="randomize-card-btn">Randomize</button>
+                <button id="save-card-btn">Save Card</button>
+                <button id="delete-card-btn">Delete Card</button>
+                <button id="cancel-edit-btn">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="script.js"></script>
+</body>
+</html>
