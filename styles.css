@@ -366,29 +366,51 @@ body {
 }
 
 #current-number-display {
-    background: white;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
     padding: 40px;
     border-radius: 20px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+    text-align: center;
+    width: 400px;
+    height: 300px;
     display: flex;
-    gap: 20px;
+    flex-direction: column;
+    justify-content: center;
     align-items: center;
+    transition: all 0.3s ease;
+}
+
+#current-number-display.final-number {
+    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+    transform: scale(1.05);
+    box-shadow: 0 15px 50px rgba(245, 87, 108, 0.4);
 }
 
 #letter-display {
-    font-size: 80px;
+    font-size: 60px;
     font-weight: bold;
-    color: #667eea;
-    min-width: 100px;
-    text-align: center;
+    color: white;
+    margin-bottom: 10px;
+    text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+    transition: all 0.3s ease;
 }
 
 #number-value-display {
     font-size: 100px;
     font-weight: bold;
-    color: #764ba2;
-    min-width: 150px;
-    text-align: center;
+    color: white;
+    text-shadow: 3px 3px 6px rgba(0,0,0,0.3);
+    transition: all 0.3s ease;
+}
+
+#current-number-display.final-number #letter-display {
+    font-size: 80px;
+    text-shadow: 3px 3px 8px rgba(0,0,0,0.5);
+}
+
+#current-number-display.final-number #number-value-display {
+    font-size: 140px;
+    text-shadow: 4px 4px 10px rgba(0,0,0,0.5);
 }
 
 /* Player Cards Section */
@@ -678,14 +700,26 @@ body {
         flex-direction: column;
     }
 
+    #current-number-display {
+        width: 300px;
+        height: 250px;
+        padding: 30px;
+    }
+
     #letter-display {
         font-size: 50px;
-        min-width: 70px;
     }
 
     #number-value-display {
+        font-size: 70px;
+    }
+    
+    #current-number-display.final-number #letter-display {
         font-size: 60px;
-        min-width: 100px;
+    }
+
+    #current-number-display.final-number #number-value-display {
+        font-size: 90px;
     }
 
     .card-cell {
@@ -706,6 +740,29 @@ body {
 }
 
 @media (max-width: 480px) {
+
+    #current-number-display {
+        width: 250px;
+        height: 200px;
+        padding: 20px;
+    }
+
+    #letter-display {
+        font-size: 40px;
+    }
+
+    #number-value-display {
+        font-size: 60px;
+    }
+    
+    #current-number-display.final-number #letter-display {
+        font-size: 50px;
+    }
+
+    #current-number-display.final-number #number-value-display {
+        font-size: 75px;
+    }
+
     .card-cell {
         width: 40px;
         height: 40px;
@@ -716,4 +773,19 @@ body {
         font-size: 12px;
         padding: 5px;
     }
+}
+
+@keyframes pulse {
+    0%, 100% { 
+        transform: scale(1.05); 
+        box-shadow: 0 15px 50px rgba(245, 87, 108, 0.4);
+    }
+    50% { 
+        transform: scale(1.15); 
+        box-shadow: 0 20px 60px rgba(245, 87, 108, 0.6);
+    }
+}
+
+.pulse-animation {
+    animation: pulse 0.5s ease-in-out 4;
 }

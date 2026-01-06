@@ -27,7 +27,9 @@ let currentRoom = {
     state: 'lobby', // lobby, playing, ended
     pot: 0,
     drawnNumbers: [],
-    creatorId: null
+    creatorId: null,
+    numberSequence: [],
+    current_draw_index: -1
 };
 
 let allPlayers = [];
@@ -70,6 +72,15 @@ function generateRandomCard() {
         card.push(column);
     }
     return card;
+}
+
+function shuffleArray(array) {
+    const shuffled = [...array];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled;
 }
 
 function showScreen(screenId) {
@@ -238,7 +249,9 @@ function resetUserState() {
         state: 'lobby',
         pot: 0,
         drawnNumbers: [],
-        creatorId: null
+        creatorId: null,
+        numberSequence: [],
+        current_draw_index: -1
     };
     allPlayers = [];
 }
@@ -293,13 +306,37 @@ async function loadRoomData() {
         .single();
     
     if (!error && data) {
+        const previousState = currentRoom.state;
+        const previousDrawIndex = currentRoom.current_draw_index;
+        
         currentRoom.state = data.state;
         currentRoom.pot = data.pot;
         currentRoom.drawnNumbers = data.drawn_numbers || [];
         currentRoom.mode = data.mode;
+        currentRoom.numberSequence = data.number_sequence || [];
+        currentRoom.current_draw_index = data.current_draw_index;
         
-        if (data.state === 'playing' && currentRoom.state !== 'playing') {
+        // Auto-transition to game screen when game starts
+        if (previousState === 'lobby' && data.state === 'playing') {
             showGameScreen();
+            startNumberDrawing();
+        }
+        
+        // If the draw index changed, animate the new number and update drawn numbers
+        if (currentRoom.state === 'playing' && 
+            data.current_draw_index !== undefined && 
+            data.current_draw_index !== previousDrawIndex &&
+            data.current_draw_index >= 0) {
+            
+            const newNumber = currentRoom.numberSequence[data.current_draw_index];
+            
+            // Update drawn numbers list
+            if (!currentRoom.drawnNumbers.includes(newNumber)) {
+                currentRoom.drawnNumbers.push(newNumber);
+            }
+            
+            animateNumberDraw(newNumber);
+            updateRecentNumbers();
         }
         
         if (currentRoom.state === 'playing') {
@@ -307,6 +344,15 @@ async function loadRoomData() {
         }
     }
 }
+
+function updateGameDisplay() {
+    if (currentRoom.state === 'playing') {
+        updateRecentNumbers();
+        displayPlayerCards();
+        displayOtherPlayers();
+    }
+}
+
 
 // ===== LOBBY SCREEN =====
 function showLobbyScreen() {
@@ -357,6 +403,9 @@ async function kickPlayer(playerId) {
         .update({ connected: false })
         .eq('id', playerId);
 }
+
+window.kickPlayer = kickPlayer;
+
 
 // ===== CARD MANAGEMENT =====
 document.getElementById('buy-card-btn').addEventListener('click', buyCard);
@@ -430,6 +479,9 @@ function editCard(index) {
     
     showCardEditor(card);
 }
+
+window.editCard = editCard;
+
 
 function showCardEditor(card) {
     document.getElementById('card-editor-modal').style.display = 'flex';
@@ -563,11 +615,17 @@ async function forceStartGame() {
 }
 
 async function startGame() {
+    // Generate shuffled number sequence
+    const allNumbers = Array.from({ length: 75 }, (_, i) => i + 1);
+    const shuffledSequence = shuffleArray(allNumbers);
+    
     await supabase
         .from('rooms')
         .update({
             state: 'playing',
-            drawn_numbers: []
+            drawn_numbers: [],
+            number_sequence: shuffledSequence,
+            current_draw_index: -1
         })
         .eq('id', currentRoom.id);
     
@@ -696,40 +754,51 @@ function updateRecentNumbers() {
 
 // ===== NUMBER DRAWING =====
 function startNumberDrawing() {
-    drawingInterval = setInterval(drawNumber, 5000);
+    // Only the creator advances the index
+    if (currentUser.isCreator) {
+        const totalCycleDuration = 10 * 1000; // 10 seconds total per number
+        drawingInterval = setInterval(drawNumber, totalCycleDuration);
+        drawNumber(); // Draw first number immediately
+    }
 }
 
 async function drawNumber() {
-    const availableNumbers = [];
-    for (let i = 1; i <= 75; i++) {
-        if (!currentRoom.drawnNumbers.includes(i)) {
-            availableNumbers.push(i);
-        }
-    }
+    // Only creator should call this
+    if (!currentUser.isCreator) return;
     
-    if (availableNumbers.length === 0) return;
+    // Get current room data to check the sequence
+    const { data: roomData } = await supabase
+        .from('rooms')
+        .select('number_sequence, current_draw_index')
+        .eq('id', currentRoom.id)
+        .single();
     
-    const newNumber = availableNumbers[Math.floor(Math.random() * availableNumbers.length)];
+    if (!roomData || !roomData.number_sequence) return;
     
-    animateNumberDraw(newNumber);
+    const nextIndex = (roomData.current_draw_index || -1) + 1;
     
-    currentRoom.drawnNumbers.push(newNumber);
+    // Check if we've drawn all numbers
+    if (nextIndex >= roomData.number_sequence.length) return;
     
+    // Just increment the index - everyone will see this change via realtime
     await supabase
         .from('rooms')
-        .update({ drawn_numbers: currentRoom.drawnNumbers })
+        .update({ current_draw_index: nextIndex })
         .eq('id', currentRoom.id);
-    
-    updateRecentNumbers();
 }
 
 function animateNumberDraw(finalNumber) {
     const letterDisplay = document.getElementById('letter-display');
     const numberDisplay = document.getElementById('number-value-display');
+    const container = document.getElementById('current-number-display');
     
     const letters = ['B', 'I', 'N', 'G', 'O'];
     let elapsed = 0;
-    const totalDuration = 4000;
+    const spinDuration = 7000; // 7 seconds of spinning
+    let currentIntervalSpeed = 50;
+    
+    // Clear any existing animation
+    container.classList.remove('pulse-animation', 'final-number');
     
     const animationInterval = setInterval(() => {
         const randomNum = Math.floor(Math.random() * 75) + 1;
@@ -738,16 +807,41 @@ function animateNumberDraw(finalNumber) {
         letterDisplay.textContent = randomLetter;
         numberDisplay.textContent = randomNum;
         
-        elapsed += 50;
+        elapsed += currentIntervalSpeed;
         
-        if (elapsed >= totalDuration) {
+        // Gradually slow down for suspense
+        if (elapsed < 2000) {
+            currentIntervalSpeed = 50;
+        } else if (elapsed < 4000) {
+            currentIntervalSpeed = 80;
+        } else if (elapsed < 6000) {
+            currentIntervalSpeed = 150;
+        } else {
+            currentIntervalSpeed = 300;
+        }
+        
+        if (elapsed >= spinDuration) {
             clearInterval(animationInterval);
             
+            // Show final number with emphasis
             const finalLetter = letters[Math.floor((finalNumber - 1) / 15)];
             letterDisplay.textContent = finalLetter;
             numberDisplay.textContent = finalNumber;
+            
+            // Add final number styling
+            container.classList.add('final-number');
+            
+            // Pulse animation for 2 seconds
+            setTimeout(() => {
+                container.classList.add('pulse-animation');
+            }, 100);
+            
+            // Remove pulse after 2 seconds, keep final-number styling
+            setTimeout(() => {
+                container.classList.remove('pulse-animation');
+            }, 2100);
         }
-    }, Math.max(50, 300 - elapsed / 20));
+    }, currentIntervalSpeed);
 }
 
 // ===== BINGO VERIFICATION =====
